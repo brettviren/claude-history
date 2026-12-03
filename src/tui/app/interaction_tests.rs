@@ -958,3 +958,73 @@ fn unbound_modifier_chords_do_not_type_into_view_search() {
     };
     assert_eq!(state.search_query, "A@");
 }
+
+fn write_two_prompt_conversation(path: &std::path::Path) {
+    let lines = [
+        r#"{"type":"user","timestamp":"2024-01-01T00:00:00Z","message":{"role":"user","content":"first prompt"}}"#,
+        r#"{"type":"assistant","timestamp":"2024-01-01T00:00:01Z","message":{"role":"assistant","content":[{"type":"tool_use","id":"toolu_1","name":"Bash","input":{"command":"cargo test"}}]}}"#,
+        r#"{"type":"user","timestamp":"2024-01-01T00:00:02Z","message":{"role":"user","content":[{"type":"tool_result","tool_use_id":"toolu_1","content":"ok"}]}}"#,
+        r#"{"type":"assistant","timestamp":"2024-01-01T00:00:03Z","message":{"role":"assistant","content":[{"type":"text","text":"first answer"}]}}"#,
+        r#"{"type":"user","timestamp":"2024-01-01T00:00:04Z","message":{"role":"user","content":"second prompt"}}"#,
+        r#"{"type":"assistant","timestamp":"2024-01-01T00:00:05Z","message":{"role":"assistant","content":[{"type":"text","text":"second answer"}]}}"#,
+    ];
+    std::fs::write(path, lines.join("\n") + "\n").unwrap();
+}
+
+fn focused_entry(app: &App) -> Option<usize> {
+    let AppMode::View(state) = app.app_mode() else {
+        panic!()
+    };
+    state
+        .focused_message
+        .map(|idx| state.message_ranges[idx].entry_index)
+}
+
+#[test]
+fn a_hides_and_shows_the_agents_responses() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("prompts.jsonl");
+    write_two_prompt_conversation(&path);
+    let mut app = app_with_conversation(path, None);
+    app.selected = Some(0);
+    app.enter_view_mode(80);
+    assert!(view_text(&app).contains("first answer"));
+
+    app.handle_key(KeyCode::Char('a'), KeyModifiers::NONE, 20);
+    let text = view_text(&app);
+    assert!(text.contains("first prompt"));
+    assert!(text.contains("second prompt"));
+    assert!(!text.contains("first answer"));
+    assert!(!text.contains("second answer"));
+    assert!(!text.contains("shell command"));
+    assert!(!app.show_responses);
+
+    app.handle_key(KeyCode::Char('a'), KeyModifiers::NONE, 20);
+    assert!(view_text(&app).contains("second answer"));
+    assert!(app.show_responses);
+}
+
+#[test]
+fn braces_move_between_the_users_prompts() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("prompts.jsonl");
+    write_two_prompt_conversation(&path);
+    let mut app = app_with_conversation(path, None);
+    app.selected = Some(0);
+    app.enter_view_mode(80);
+
+    // From the first prompt, `}` skips the tool summary and the answer.
+    app.handle_key(KeyCode::Char('}'), KeyModifiers::SHIFT, 20);
+    assert_eq!(focused_entry(&app), Some(4));
+    app.handle_key(KeyCode::Char('}'), KeyModifiers::SHIFT, 20);
+    assert_eq!(focused_entry(&app), Some(4));
+    assert_eq!(app.status_message.take().unwrap().0, "No next prompt");
+
+    // Stepping onto an answer, `{` goes back to the prompt before it.
+    app.handle_key(KeyCode::Char('J'), KeyModifiers::SHIFT, 20);
+    assert_eq!(focused_entry(&app), Some(5));
+    app.handle_key(KeyCode::Char('{'), KeyModifiers::SHIFT, 20);
+    assert_eq!(focused_entry(&app), Some(4));
+    app.handle_key(KeyCode::Char('{'), KeyModifiers::SHIFT, 20);
+    assert_eq!(focused_entry(&app), Some(0));
+}

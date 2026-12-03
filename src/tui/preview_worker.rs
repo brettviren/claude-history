@@ -414,6 +414,7 @@ mod tests {
                     entry_index,
                     start_line,
                     end_line,
+                    is_prompt: false,
                 })
                 .collect(),
         )

@@ -1116,6 +1116,7 @@ fn render_view_status_bar(frame: &mut Frame, app: &App, state: &ViewState, area:
     let tools_status = state.tool_display.status_label();
     let thinking_status = if state.show_thinking { "on " } else { "off" };
     let timing_status = if state.show_timing { "on " } else { "off" };
+    let responses_status = if state.show_responses { "on " } else { "off" };
 
     let mut spans = vec![
         Span::raw("  "),
@@ -1125,6 +1126,8 @@ fn render_view_status_bar(frame: &mut Frame, app: &App, state: &ViewState, area:
         Span::styled(format!("ools·{} ", tools_status), label_style),
         Span::styled("T", key_style),
         Span::styled(format!("hink·{} ", thinking_status), label_style),
+        Span::styled("a", key_style),
+        Span::styled(format!("gent·{} ", responses_status), label_style),
         Span::styled("i", key_style),
         Span::styled(format!("nfo·{}", timing_status), label_style),
         Span::raw("  "),
@@ -1601,6 +1604,8 @@ fn render_help_overlay(
             ("k / ↑".into(), "Scroll up"),
             ("J / ]".into(), "Next message"),
             ("K / [".into(), "Previous message"),
+            ("}".into(), "Next prompt"),
+            ("{".into(), "Previous prompt"),
             ("d / Ctrl+D".into(), "Half page down"),
             ("u / Ctrl+U".into(), "Half page up"),
             ("g / Home".into(), "Jump to top"),
@@ -1609,6 +1614,7 @@ fn render_help_overlay(
             ("n / N".into(), "Next / prev match"),
             ("t".into(), "Cycle tools: off/sum/calls/trunc/full"),
             ("T".into(), "Toggle thinking"),
+            ("a".into(), "Toggle agent responses"),
             ("i".into(), "Toggle timing"),
             ("e".into(), "Export to file"),
             ("Drag".into(), "Select text"),
@@ -4377,6 +4383,7 @@ mod tests {
                 entry_index: 0,
                 start_line,
                 end_line,
+                is_prompt: false,
             })
             .collect();
         let query = ViewSearchQuery::parse(query);

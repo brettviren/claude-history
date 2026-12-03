@@ -77,6 +77,8 @@ pub struct ViewState {
     pub show_thinking: bool,
     /// Whether to show timing information (timestamps + durations)
     pub show_timing: bool,
+    /// Whether to show the agent's responses, or only the user's prompts
+    pub show_responses: bool,
     /// Content width used for rendering (for resize detection)
     pub content_width: usize,
     /// Search mode state
@@ -152,6 +154,7 @@ impl ViewState {
             tool_display,
             show_thinking,
             show_timing,
+            show_responses: true,
             content_width,
             search_mode: ViewSearchMode::Off,
             search_query: String::new(),

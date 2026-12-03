@@ -173,7 +173,7 @@ impl App {
     /// A fresh view of the conversation at `path`, or `None` with the
     /// reason in the status line when it cannot be opened.
     fn view_of(&mut self, path: PathBuf, content_width: usize) -> Option<ViewState> {
-        use crate::tui::viewer::{open_conversation, render_conversation};
+        use crate::tui::viewer::{open_conversation, render_conversation_view};
 
         let options = RenderOptions {
             tool_display: self.tool_display,
@@ -185,7 +185,7 @@ impl App {
 
         match open_conversation(&path) {
             Ok(transcript) => {
-                let rendered = render_conversation(&transcript, &options);
+                let rendered = render_conversation_view(&transcript, &options, self.show_responses);
                 let total_lines = rendered.lines.len();
                 let first_msg = if rendered.messages.is_empty() {
                     None
@@ -201,6 +201,7 @@ impl App {
                     tool_display: self.tool_display,
                     show_thinking: self.show_thinking,
                     show_timing: self.show_timing,
+                    show_responses: self.show_responses,
                     content_width,
                     search_mode: ViewSearchMode::Off,
                     search_query: String::new(),
@@ -384,8 +385,16 @@ impl App {
         }
     }
 
+    pub(super) fn toggle_view_responses(&mut self, viewport_height: usize) {
+        if let AppMode::View(ref mut state) = self.app_mode {
+            state.show_responses = !state.show_responses;
+            self.show_responses = state.show_responses;
+            self.re_render_view(viewport_height);
+        }
+    }
+
     pub(super) fn re_render_view(&mut self, viewport_height: usize) {
-        use crate::tui::viewer::{open_conversation, render_conversation};
+        use crate::tui::viewer::{open_conversation, render_conversation_view};
 
         if let AppMode::View(ref mut state) = self.app_mode {
             let options = RenderOptions {
@@ -414,7 +423,7 @@ impl App {
                     Err(_) => return,
                 },
             };
-            let rendered = render_conversation(&transcript, &options);
+            let rendered = render_conversation_view(&transcript, &options, state.show_responses);
             state.total_lines = rendered.lines.len();
             state.rendered_lines = rendered.lines;
             state.text_selection = None;
@@ -495,6 +504,38 @@ impl App {
             };
             state.focused_message = Some(prev);
             Self::ensure_message_visible(state, viewport_height);
+        }
+    }
+
+    /// Focus the next (`forward`) or previous prompt the user wrote,
+    /// relative to the focused message, or to the top of the viewport when
+    /// message navigation is not active.
+    pub(super) fn focus_adjacent_prompt(&mut self, forward: bool, viewport_height: usize) {
+        if let AppMode::View(ref mut state) = self.app_mode {
+            if !state.message_nav_active {
+                state.message_nav_active = true;
+                Self::sync_focus_to_scroll(state, viewport_height);
+            }
+            let current = state.focused_message;
+            let ranges = &state.message_ranges;
+            let target = if forward {
+                let from = current.map_or(0, |i| i + 1);
+                (from..ranges.len()).find(|&i| ranges[i].is_prompt)
+            } else {
+                let to = current.unwrap_or(ranges.len());
+                (0..to).rev().find(|&i| ranges[i].is_prompt)
+            };
+            match target {
+                Some(idx) => {
+                    state.focused_message = Some(idx);
+                    Self::ensure_message_visible(state, viewport_height);
+                }
+                None => {
+                    let which = if forward { "next" } else { "previous" };
+                    self.status_message =
+                        Some((format!("No {which} prompt"), std::time::Instant::now()));
+                }
+            }
         }
     }
 

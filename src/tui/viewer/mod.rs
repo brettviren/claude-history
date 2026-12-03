@@ -123,6 +123,8 @@ pub struct MessageRange {
     pub start_line: usize,
     /// End line in rendered output (exclusive, excludes trailing blank)
     pub end_line: usize,
+    /// Whether the message is a prompt the user wrote (see [`entry_is_prompt`])
+    pub is_prompt: bool,
 }
 
 /// Result of rendering a conversation
@@ -161,6 +163,36 @@ pub fn renderable_entries(transcript: &Transcript) -> Vec<RenderableEntry<'_>> {
         .into_iter()
         .enumerate()
         .map(|(entry_index, entry)| RenderableEntry { entry_index, entry })
+        .collect()
+}
+
+/// Whether `entry` is a prompt the user wrote: a top-level user message
+/// with authored text, counted the same way as the list's prompt count.
+/// Tool results, subagent messages and generated or injected text are not
+/// prompts.
+pub fn entry_is_prompt(entry: &Entry<'_>) -> bool {
+    use crate::history::authored_text;
+    use crate::history::model::{Part, Role};
+    let EntryKind::Message { message, .. } = entry.kind else {
+        return false;
+    };
+    message.role == Role::User
+        && message.parent_tool_use_id.is_none()
+        && message.parts.iter().any(|part| match part {
+            Part::Text(text) => authored_text(text).is_some(),
+            _ => false,
+        })
+}
+
+/// Keep only the entries a prompts-only view shows: the user's prompts and
+/// labeled notes, dropping the agent's responses, tool traffic and
+/// subagent messages.
+pub fn prompts_only(entries: Vec<RenderableEntry<'_>>) -> Vec<RenderableEntry<'_>> {
+    entries
+        .into_iter()
+        .filter(|parsed| {
+            entry_is_prompt(&parsed.entry) || matches!(parsed.entry.kind, EntryKind::Note { .. })
+        })
         .collect()
 }
 
@@ -308,9 +340,10 @@ fn render_entry_with_range(
     if !is_message {
         return;
     }
-    if let Some(range) =
+    if let Some(mut range) =
         message_range_excluding_trailing_blank(lines, start_line, end_line, entry_index)
     {
+        range.is_prompt = entry_is_prompt(entry);
         messages.push(range);
     }
 }
@@ -338,6 +371,7 @@ fn message_range_excluding_trailing_blank(
         entry_index,
         start_line,
         end_line: effective_end,
+        is_prompt: false,
     })
 }
 
@@ -413,6 +447,21 @@ pub fn render_conversation(
     options: &RenderOptions,
 ) -> RenderedConversation {
     render_parsed_conversation(&renderable_entries(transcript), options)
+}
+
+/// [`render_conversation`], showing only the user's prompts when
+/// `show_responses` is false.
+pub fn render_conversation_view(
+    transcript: &Transcript,
+    options: &RenderOptions,
+    show_responses: bool,
+) -> RenderedConversation {
+    let entries = renderable_entries(transcript);
+    if show_responses {
+        render_parsed_conversation(&entries, options)
+    } else {
+        render_parsed_conversation(&prompts_only(entries), options)
+    }
 }
 
 #[cfg(test)]

@@ -263,6 +263,8 @@ JSONL files and their matching session artifact directories.
 | Mouse wheel    | Scroll the conversation                            |
 | `J` / `]`      | Jump to next message                               |
 | `K` / `[`      | Jump to previous message                           |
+| `}`            | Jump to next prompt                                |
+| `{`            | Jump to previous prompt                            |
 | `d` / `Ctrl+D` | Half page down                                     |
 | `u` / `Ctrl+U` | Half page up                                       |
 | `Page Down`    | Full page down                                     |
@@ -274,6 +276,7 @@ JSONL files and their matching session artifact directories.
 | `N`            | Previous search match                              |
 | `t`            | Cycle tools: off/summary/calls/truncated/full      |
 | `T`            | Toggle thinking                                    |
+| `a`            | Toggle agent responses (show only your prompts)    |
 | `e`            | Export conversation to file                        |
 | `y`            | Copy selected text, focused message, or open copy menu |
 | `p`            | Show file path                                     |
@@ -295,8 +298,14 @@ appears in the gutter showing which message is focused. While in this mode:
 
 - `J` / `]` — jump to next message
 - `K` / `[` — jump to previous message
+- `}` / `{` — jump to the next / previous prompt you wrote, skipping the
+  agent's responses and tool activity
 - `y` — copy the focused message to clipboard (raw markdown)
 - `Esc` — exit message navigation mode
+
+Press `a` to hide the agent's responses, tool activity and subagent messages,
+leaving only your prompts. Press `a` again to show them. The setting carries
+over to the next conversation you open.
 
 Searching with `/` also activates message navigation, focusing the message
 containing each match as you move through results with `n`/`N`. The status bar

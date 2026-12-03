@@ -1460,6 +1460,7 @@ fn postprocess_remaps_range_spanning_removed_blank() {
         entry_index: 0,
         start_line: 0,
         end_line: 3,
+        is_prompt: false,
     }];
     postprocess_blank_lines(&mut lines, &mut messages);
 
@@ -1484,6 +1485,7 @@ fn postprocess_clamps_range_ending_on_removed_blank() {
         entry_index: 0,
         start_line: 0,
         end_line: 2,
+        is_prompt: false,
     }];
     postprocess_blank_lines(&mut lines, &mut messages);
 
@@ -1510,11 +1512,13 @@ fn postprocess_remaps_first_message_adjacent_to_removed_blank() {
             entry_index: 0,
             start_line: 0,
             end_line: 1,
+            is_prompt: false,
         },
         MessageRange {
             entry_index: 1,
             start_line: 3,
             end_line: 4,
+            is_prompt: false,
         },
     ];
     postprocess_blank_lines(&mut lines, &mut messages);
@@ -1534,6 +1538,7 @@ fn postprocess_handles_trailing_blanks() {
         entry_index: 0,
         start_line: 0,
         end_line: 1,
+        is_prompt: false,
     }];
     postprocess_blank_lines(&mut lines, &mut messages);
 
@@ -1550,6 +1555,7 @@ fn postprocess_drops_empty_range_collapsed_to_zero() {
         entry_index: 0,
         start_line: 1,
         end_line: 2,
+        is_prompt: false,
     }];
     postprocess_blank_lines(&mut lines, &mut messages);
 

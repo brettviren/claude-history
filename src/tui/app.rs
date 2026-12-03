@@ -122,6 +122,9 @@ pub struct App {
     show_thinking: bool,
     /// Persistent view setting: whether to show timing information
     show_timing: bool,
+    /// Persistent view setting: whether to show the agent's responses, or
+    /// only the user's prompts
+    show_responses: bool,
     /// Whether the app is running in single file mode (direct input, no list)
     single_file_mode: bool,
     /// Configurable keybindings
@@ -213,6 +216,7 @@ impl App {
             tool_display: parts.tool_display,
             show_thinking: parts.show_thinking,
             show_timing: false,
+            show_responses: true,
             single_file_mode: parts.single_file_mode,
             keys: parts.keys,
             workspace_filter: parts.workspace_filter,
